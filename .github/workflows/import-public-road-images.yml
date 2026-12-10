@@ -1,0 +1,68 @@
+name: Import verified public Road Talk images
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'tools/source-lock.json'
+      - '.github/workflows/import-public-road-images.yml'
+
+concurrency:
+  group: road-image-repository-seed
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  archive:
+    if: github.repository == 'djnaoyaman/bpc-images' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - name: Check out just this archive
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Fetch the pinned public source
+        shell: bash
+        run: |
+          set -euo pipefail
+          src="${RUNNER_TEMP}/public-road-source"
+          mkdir "$src"
+          git -C "$src" init -q
+          sha="$(python3 -c 'import json;print(json.load(open("tools/source-lock.json"))["sourceCommit"])')"
+          [[ "$sha" =~ ^[0-9a-f]{40}$ ]]
+          git -C "$src" fetch --quiet --depth=1 https://github.com/djnaoyaman/bpc-site.git "$sha"
+          git -C "$src" archive "$sha" data | tar -x -C "$src"
+          node tools/gallery/build.mjs --input="$src/data/content.mjs" --out="${RUNNER_TEMP}/road-gallery-public" --manifest="${RUNNER_TEMP}/road-gallery-usage.json"
+          python3 tools/copy_gallery_images.py "$src" "${RUNNER_TEMP}/road-gallery-public" tools/source-lock.json
+      - name: Check payload before a regular fast-forward push
+        shell: bash
+        run: |
+          set -euo pipefail
+          pub="${RUNNER_TEMP}/road-gallery-public"
+          python3 - <<'PY'
+          import json,os,re
+          from pathlib import Path
+          p=Path(os.environ['RUNNER_TEMP'])/'road-gallery-public'
+          m=json.loads((p.parent/'road-gallery-usage.json').read_text())
+          assert m['episodes']==356 and m['arcs']==33 and m['assets']==2173
+          assert len(list((p/'episodes').glob('*.html')))==356
+          assert len(list((p/'arcs').glob('*.html')))==33
+          assert all((p/r['path']).is_file() for r in m['paths'])
+          assert sum(x.stat().st_size for x in p.rglob('*') if x.is_file())<900_000_000
+          for f in (p/'episodes').glob('*.html'):
+              s=f.read_text()
+              assert 'https://djnaoyaman.github.io/bpc-site/#/read/'+f.stem in s
+              assert 'ImageObject' in s and 'description' in s
+          PY
+          git fetch --quiet --depth=1 origin main
+          [[ "$(git rev-parse FETCH_HEAD)" == "${GITHUB_SHA}" ]]
+          cp -a "$pub"/. .
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- .nojekyll index.html arcs episodes assets noir favicon.ico sitemap.xml robots.txt gallery.css search.js search-index.json
+          if ! git diff --cached --quiet; then
+            git commit -m 'Archive audited Road Talk images and generated gallery'
+            git push origin HEAD:refs/heads/main
+          fi
