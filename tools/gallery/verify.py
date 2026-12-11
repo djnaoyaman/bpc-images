@@ -42,7 +42,7 @@ for p, images in pages.items():
   if l.startswith(base):
    assert l in pages,l
  if name.startswith('episodes/'):
-  i=Path(name).stem; episode=m['main']+'#/read/'+i
+  i=Path(name).stem; episode=m.get('workUrls',{}).get(i,m['main']+'#/read/'+i)
   assert site.links.count(episode)==len(site.images)+1,(p, 'must link every panel + episode CTA')
   core_episodes.add(episode)
   assert data['about']['url']==episode

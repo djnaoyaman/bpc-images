@@ -13,6 +13,21 @@ const assetBase=assertURL(config['asset-base']??base);
 const out=path.resolve(config.out??'dist');
 const input=config.input??'input/data/content.mjs';
 const {countries,episodes}=await import(pathToFileURL(path.resolve(input)).href);
+// A pinned pre-migration archive has no public-pages.mjs. Current sources
+// carry the published route registry; do not guess unpublished links.
+const publishedRouteFile=path.resolve(config['public-pages']??path.join(path.dirname(input),'public-pages.mjs'));
+const hasPublishedRoutes=await fs.stat(publishedRouteFile).then(x=>x.isFile(),e=>{if(e.code==='ENOENT'&&!config['public-pages'])return false;throw e;});
+const publicRoutes=hasPublishedRoutes?(await import(pathToFileURL(publishedRouteFile).href)).publicPages:null;
+const listPath=id=>{
+ if(!publicRoutes)return '#/explore?country='+id;
+ assert(publicRoutes.journeys.includes(id),'Missing published journey '+id);
+ return 'journeys/'+id+'/';
+};
+const workPath=(id,arc)=>{
+ if(!publicRoutes)return '#/read/'+id;
+ assert.equal(publicRoutes.episodes[id],arc,'Missing published episode '+id);
+ return listPath(arc)+id+'/';
+};
 const only=config.arcs?new Set(config.arcs.split(',')):null;
 const known = new Set(countries.map(x=>x.id)); if(only)for(const id of only)assert(known.has(id),'Unknown arc: '+id);
 const slug = s=>{assert.match(s,/^[a-z0-9-]+$/);return s};
@@ -30,7 +45,7 @@ async function write(f,s){assert(!f.startsWith('/')&&!f.includes('..'));const p=
 for(const e of chosen){
  const id=slug(e.id), c=byCountry.get(e.countryId);assert(c&&e.panels?.length&&clean(e.title)&&!ids.has(id),id);ids.add(id);
  assert(Number.isInteger(e.chapterNumber)&&e.chapterNumber>0,id);
- const work=new URL('#/read/'+id,main).href, page='episodes/'+id+'.html';
+ const work=new URL(workPath(id,c.id),main).href, page='episodes/'+id+'.html';
  const pics=e.panels.map((p,i)=>{
   const assetPath=safePath(p.src), alt=clean(p.alt);
   assert(alt && Number.isSafeInteger(p.width)&&Number.isSafeInteger(p.height)&&p.width>0&&p.height>0, id+' panel '+(i+1));
@@ -77,7 +92,7 @@ await write('index.html',layout({p:'./',title:siteName,desc:genericDesc,cover:co
 for(const c of arcs){
  const title=c.name+'編の画像';
  const desc=c.name+'編「'+c.title+'」の漫画コマ。'+clean(c.mood);
- const work=new URL('#/explore?country='+c.id,main).href;
+ const work=new URL(listPath(c.id),main).href;
  const cover=c.items[0].pics[0];
  const body='<ul class="cards">'+c.items.map(e=>articleThumb(e,e.pics[0],true)+'<h2><a href="'+esc(e.url)+'">第'+e.number+'話 '+esc(e.title)+'</a></h2><p>'+esc(e.summary||e.place)+'</p><a href="'+esc(e.work)+'">この話を本編で読む</a></div></li>').join('')+'</ul>';
  await write(c.page,layout({p:c.page,title,desc,cover,hero:`<section class="hero"><p class="eyebrow">ROAD TALK / IMAGE ARCHIVE</p><h1>${esc(title)}</h1><p>${esc(c.title)}</p>${c.mood?'<p>'+esc(c.mood)+'</p>':''}<a class="cta" href="${esc(work)}">この編を本編で見る</a></section>`,body,json:schemaGraph(href(c.page),title,desc,work,[])}));
@@ -97,7 +112,7 @@ await write('.nojekyll','');
 await write('gallery.css',await fs.readFile(new URL('./gallery.css',import.meta.url)));
 await write('search.js','const gallerySearch='+jsJson({base})+';\n'+await fs.readFile(new URL('./search.js',import.meta.url),'utf8'));
 await write('search-index.json',JSON.stringify(rows.map(e=>({id:e.id,title:itemName(e),page:e.url,work:e.work,place:e.place,summary:e.summary,panels:e.pics.map(p=>({n:p.n,text:p.alt,image:p.image}))})))+'\n');
-const manifest={main,base,assetBase,arcs:arcs.length,episodes:rows.length,assets:paths.size,paths:Object.entries(referential).map(([k,refs])=>({path:k,source:new URL(k,main).href,destination:new URL(k,base).href,refs}))};
+const manifest={main,base,assetBase,workUrls:Object.fromEntries(rows.map(e=>[e.id,e.work])),arcs:arcs.length,episodes:rows.length,assets:paths.size,paths:Object.entries(referential).map(([k,refs])=>({path:k,source:new URL(k,main).href,destination:new URL(k,base).href,refs}))};
 const manifestPath=config.manifest??'migration-manifest.json';
 assert(!path.resolve(manifestPath).startsWith(out+path.sep),'Migration manifest must not be published');
 await fs.writeFile(manifestPath,JSON.stringify(manifest,null,2)+'\n');
