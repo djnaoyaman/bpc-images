@@ -1,0 +1,103 @@
+{
+  "version": "2.3.0",
+  "site_url": "https://djnaoyaman.github.io/bpc-images/",
+  "public_root": ".",
+  "source_mode": "generated",
+  "analytics_mode": "consent",
+  "authority": "Dependency of bpc-site. Reviewed HTML and the matching image, sitemap and search records are the gallery source. Only the reversible consent decoration is regenerated. The legacy import is not the authoring source and must never be invoked from QA.",
+  "source": [
+    "index.html",
+    "sitemap.xml",
+    "search-index.json",
+    "tools/gallery/update-mina.mjs",
+    "tools/gallery/mina.mjs"
+  ],
+  "loader": "mina-analytics.js",
+  "samples": [
+    "episodes/camino-01.html",
+    "episodes/camino-02.html",
+    "episodes/camino-03.html",
+    "episodes/camino-04.html",
+    "episodes/camino-05.html",
+    "episodes/camino-06.html",
+    "episodes/camino-07.html",
+    "episodes/camino-08.html",
+    "arcs/camino.html",
+    "episodes/sg-01.html"
+  ],
+  "control": [
+    "index.html"
+  ],
+  "exclude": [
+    "tests",
+    "tools"
+  ],
+  "live_samples": [
+    "episodes/camino-01.html",
+    "episodes/camino-02.html",
+    "episodes/camino-03.html",
+    "episodes/camino-04.html",
+    "episodes/camino-05.html",
+    "episodes/camino-06.html",
+    "episodes/camino-07.html",
+    "episodes/camino-08.html",
+    "arcs/camino.html",
+    "episodes/sg-01.html",
+    "gallery.css",
+    "search.js",
+    "search-index.json",
+    "mina-analytics.js",
+    "mina-consent.css",
+    "assets/noir-camino/camino-01-01.webp",
+    "assets/noir-camino/camino-02-01.webp",
+    "assets/noir-camino/camino-03-01.webp",
+    "assets/noir-camino/camino-04-01.webp",
+    "assets/noir-camino/camino-05-01.webp",
+    "assets/noir-camino/camino-06-01.webp",
+    "assets/noir-camino/camino-07-01.webp",
+    "assets/noir-camino/camino-08-01.webp"
+  ],
+  "required_files": [
+    "sitemap.xml",
+    "index.html",
+    "search-index.json",
+    "gallery.css",
+    "search.js",
+    "mina-analytics.js",
+    "mina-consent.css",
+    "episodes/camino-01.html",
+    "episodes/camino-02.html",
+    "episodes/camino-03.html",
+    "episodes/camino-04.html",
+    "episodes/camino-05.html",
+    "episodes/camino-06.html",
+    "episodes/camino-07.html",
+    "episodes/camino-08.html",
+    "arcs/camino.html",
+    "episodes/sg-01.html"
+  ],
+  "required_repo_files": [
+    "index.html",
+    "sitemap.xml",
+    "search-index.json",
+    "tools/gallery/update-mina.mjs",
+    "tools/gallery/mina.mjs",
+    "tests/mina-generator.mjs",
+    "tests/mina-tag.cjs",
+    "tests/mina-browser.cjs",
+    ".github/workflows/mina-analytics.yml"
+  ],
+  "build_commands": [
+    [
+      "node",
+      "tools/gallery/update-mina.mjs",
+      "."
+    ],
+    [
+      "node",
+      "tools/gallery/update-mina.mjs",
+      ".",
+      "--check"
+    ]
+  ]
+}
