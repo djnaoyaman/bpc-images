@@ -2,6 +2,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import {pathToFileURL} from 'node:url';
 import assert from 'node:assert/strict';
+import {decorate} from './mina.mjs';
 
 const config = Object.fromEntries(process.argv.slice(2).map(s => {
  const m=s.match(/^--([a-z-]+)=(.*)$/); if(!m)throw Error('Expected --key=value: '+s);return m.slice(1);
@@ -75,13 +76,13 @@ function schemaGraph(url,name,description,mainUrl,imgs){
 function layout({p,title,desc,hero,body,json,cover,script=false}){
  const url=href(p), shownTitle=title===siteName?siteName:title+' | '+siteName;
  const metaDesc=shorten(desc,148);
- return `<!doctype html>
+ return decorate(`<!doctype html>
 <html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(shownTitle)}</title>
 <meta name="description" content="${esc(metaDesc)}"><link rel="canonical" href="${esc(url)}"><meta name="robots" content="index,follow,max-image-preview:large">
 <meta property="og:type" content="website"><meta property="og:site_name" content="${esc(siteName)}"><meta property="og:locale" content="ja_JP"><meta property="og:title" content="${esc(shownTitle)}"><meta property="og:description" content="${esc(metaDesc)}"><meta property="og:url" content="${esc(url)}">
 ${cover?`<meta property="og:image" content="${esc(cover.image)}"><meta property="og:image:alt" content="${esc(cover.alt)}"><meta property="og:image:width" content="${cover.width}"><meta property="og:image:height" content="${cover.height}"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:image:alt" content="${esc(cover.alt)}">`:''}
 <link rel="stylesheet" href="${esc(href('gallery.css'))}"><script type="application/ld+json">${jsJson(json)}</script>${script?`<script src="${href('search.js')}" defer></script>`:''}</head>
-<body><a class="skip" href="#main">本文へ</a><header class="site"><a class="brand" href="${esc(base)}">Road Talk <span>画像ギャラリー</span></a>${linkMain}</header><main id="main">${hero}${body}</main><footer>${linkMain}<a href="${esc(base)}">画像ギャラリーのトップ</a></footer></body></html>\n`;
+<body><a class="skip" href="#main">本文へ</a><header class="site"><a class="brand" href="${esc(base)}">Road Talk <span>画像ギャラリー</span></a>${linkMain}</header><main id="main">${hero}${body}</main><footer>${linkMain}<a href="${esc(base)}">画像ギャラリーのトップ</a></footer></body></html>\n`,url);
 }
 const coverHome=rows[0].pics[0];
 const homeBody='<section aria-labelledby="search-heading" class="search" hidden><h2 id="search-heading">画像の場面を探す</h2><label for="q">地名・編・話の名前・風景など</label><input id="q" type="search" placeholder="例：白樺、コザ、カヤトースト" maxlength="100"><p id="search-status" role="status"></p><ul id="search-list"></ul></section><section aria-labelledby="arc-heading"><h2 id="arc-heading">編から探す</h2><ul class="cards">'+arcs.map(c=>{
@@ -110,6 +111,8 @@ await write('sitemap.xml',xml+[sitemapURL(base),...arcs.map(c=>sitemapURL(href(c
 const rootRobots='User-agent: *\nAllow: /\nSitemap: '+href('sitemap.xml')+'\n';await write('robots.txt',rootRobots);
 await write('.nojekyll','');
 await write('gallery.css',await fs.readFile(new URL('./gallery.css',import.meta.url)));
+// These exact files are versioned at the repository root; never run the pinned importer for this analytics migration.
+if(base==='https://djnaoyaman.github.io/bpc-images/')for(const f of ['mina-analytics.js','mina-consent.css'])await write(f,await fs.readFile(new URL('../../'+f,import.meta.url)));
 await write('search.js','const gallerySearch='+jsJson({base})+';\n'+await fs.readFile(new URL('./search.js',import.meta.url),'utf8'));
 await write('search-index.json',JSON.stringify(rows.map(e=>({id:e.id,title:itemName(e),page:e.url,work:e.work,place:e.place,summary:e.summary,panels:e.pics.map(p=>({n:p.n,text:p.alt,image:p.image}))})))+'\n');
 const manifest={main,base,assetBase,workUrls:Object.fromEntries(rows.map(e=>[e.id,e.work])),arcs:arcs.length,episodes:rows.length,assets:paths.size,paths:Object.entries(referential).map(([k,refs])=>({path:k,source:new URL(k,main).href,destination:new URL(k,base).href,refs}))};
